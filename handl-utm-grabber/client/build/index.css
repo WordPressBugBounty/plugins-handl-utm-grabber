@@ -964,6 +964,9 @@ video:where(#handl-react-root,#handl-react-root *) {
 #handl-react-root .h-8 {
   height: 2rem;
 }
+#handl-react-root .h-80 {
+  height: 20rem;
+}
 #handl-react-root .h-9 {
   height: 2.25rem;
 }
@@ -1065,6 +1068,9 @@ video:where(#handl-react-root,#handl-react-root *) {
 }
 #handl-react-root .w-11\/12 {
   width: 91.666667%;
+}
+#handl-react-root .w-12 {
+  width: 3rem;
 }
 #handl-react-root .w-14 {
   width: 3.5rem;
@@ -3533,6 +3539,11 @@ video:where(#handl-react-root,#handl-react-root *) {
   #handl-react-root .sm\:py-12 {
     padding-top: 3rem;
     padding-bottom: 3rem;
+  }
+
+  #handl-react-root .sm\:py-16 {
+    padding-top: 4rem;
+    padding-bottom: 4rem;
   }
 
   #handl-react-root .sm\:text-left {

@@ -29,6 +29,9 @@ class Handl_Onboarding_Notices {
 	/** Deck global stop: onboarding notices end 45 days after the epoch. */
 	const MAX_AGE_DAYS = 45;
 
+	/** Form status loads each form, so sites with more forms than this skip it on admin page loads. */
+	const MAX_FORMS_CHECKED = 50;
+
 	/** @var Handl_Integrations_Manager|null */
 	private $integrations;
 
@@ -201,7 +204,7 @@ class Handl_Onboarding_Notices {
 		$all_none     = true;
 		$all_complete = true;
 
-		$statuses = $this->integrations ? $this->integrations->get_all_statuses() : array();
+		$statuses = $this->integrations ? $this->integrations->get_all_statuses( self::MAX_FORMS_CHECKED ) : array();
 		foreach ( $statuses as $slug => $status ) {
 			// Only active plugins that actually have forms.
 			if ( empty( $status['active'] ) || empty( $status['total_forms'] ) ) {

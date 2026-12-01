@@ -19,6 +19,8 @@ class McpConnection
 
     // const MCP_BASE_URL = 'http://localhost:4000';
     const MCP_BASE_URL = 'https://api.utmgrabber.com';
+    // const MCP_HOST = 'https://mcp-dev.utmgrabber.com';
+    const MCP_HOST = 'https://mcp.utmgrabber.com';
     const OPTION_KEY = 'handl_mcp_credentials_free';
 
     public function __construct()
@@ -28,6 +30,7 @@ class McpConnection
         add_action('wp_ajax_handl_mcp_connect_site', array($this, 'ajaxConnectSite'));
         add_action('wp_ajax_handl_mcp_disconnect_site', array($this, 'ajaxDisconnectSite'));
         add_action('wp_ajax_handl_mcp_get_usage', array($this, 'ajaxGetUsage'));
+        add_action('wp_ajax_handl_mcp_approve', array($this, 'ajaxApprove'));
         add_filter('handl_react_admin_localize', array($this, 'addNonce'));
 
         // The SPA's hash routes are invisible to PHP, so ajaxGetStatus marks
@@ -119,7 +122,9 @@ class McpConnection
 
         Nudge_Tracker::get_instance()->mark_seen('mcp');
 
-        $data = array();
+        $data = array(
+            'connect_url' => self::MCP_HOST . '/mcp/oauth/start?site=' . rawurlencode(site_url()),
+        );
 
         $credentials = get_option(self::OPTION_KEY);
 
@@ -130,9 +135,11 @@ class McpConnection
         }
 
         $data['connected'] = true;
-        $data['mcp_url'] = $this->buildMcpUrl($credentials['site_secret']);
         $data['connected_at'] = $credentials['connected_at'] ?? null;
         $data['email'] = $credentials['email'] ?? null;
+        if (empty($credentials['connected_via'])) {
+            $data['mcp_url'] = $this->buildMcpUrl($credentials['site_secret']);
+        }
 
         wp_send_json_success($data);
     }
@@ -209,6 +216,9 @@ class McpConnection
             'connected_at' => $body['connected_at'],
             'email' => $email,
         );
+        if (!is_array($existing) || empty($existing['site_secret']) || !empty($existing['connected_via'])) {
+            $credentials['connected_via'] = 'sign_in';
+        }
 
         update_option(self::OPTION_KEY, $credentials);
 
@@ -232,10 +242,40 @@ class McpConnection
 
         wp_send_json_success(array(
             'connected' => true,
-            'mcp_url' => $this->buildMcpUrl($credentials['site_secret']),
             'connected_at' => $credentials['connected_at'],
         ));
     }
+
+    public function ajaxApprove()
+    {
+        check_ajax_referer('handl_mcp_connection', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error('Unauthorized access. Admin privileges required.');
+            return;
+        }
+
+        $request = isset($_POST['request']) ? sanitize_text_field(wp_unslash($_POST['request'])) : '';
+        $credentials = get_option(self::OPTION_KEY);
+
+        if ($request === '' || empty($credentials) || !is_array($credentials) || empty($credentials['site_id']) || empty($credentials['site_secret'])) {
+            wp_send_json_error('Connect this site to MCP first.');
+            return;
+        }
+
+        $signature = Signature_Verifier::sign(
+            array('mcp-approve', $request, $credentials['site_id']),
+            $credentials['site_secret']
+        );
+
+        wp_send_json_success(array(
+            'callback_url' => self::MCP_HOST . '/mcp/oauth/callback?' . http_build_query(array(
+                'request' => $request,
+                'site_id' => $credentials['site_id'],
+                'sig' => $signature,
+            ), '', '&'),
+        ));
+    }
+
     public function ajaxDisconnectSite()
     {
         check_ajax_referer('handl_mcp_connection', 'nonce');
@@ -246,14 +286,20 @@ class McpConnection
 
         $credentials = get_option(self::OPTION_KEY);
 
+        // Revoke locally even if vendor cleanup fails.
+        delete_option(self::OPTION_KEY);
+        if (get_option(self::OPTION_KEY, false) !== false) {
+            wp_send_json_error('Failed to revoke the local MCP credential. Please try again.');
+            return;
+        }
+
         if (empty($credentials) || !is_array($credentials) || empty($credentials['site_id']) || empty($credentials['site_secret'])) {
-            // Already disconnected, clear option to be safe and return success
-            delete_option(self::OPTION_KEY);
+            // No complete remote credential remains to disconnect.
             wp_send_json_success(array('disconnected' => true));
             return;
         }
 
-        $response = wp_remote_post(self::MCP_BASE_URL . '/http/mcp/disconnect-site/free', array(
+        wp_remote_post(self::MCP_BASE_URL . '/http/mcp/disconnect-site/free', array(
             'body' => json_encode(array(
                 'site_id' => $credentials['site_id'],
                 'site_secret' => $credentials['site_secret'],
@@ -263,21 +309,6 @@ class McpConnection
                 'Content-Type' => 'application/json',
             ),
         ));
-
-        if (is_wp_error($response)) {
-            wp_send_json_error('Failed to reach MCP server: ' . $response->get_error_message());
-            return;
-        }
-
-        $status_code = wp_remote_retrieve_response_code($response);
-
-        if ($status_code !== 200) {
-            $body = json_decode(wp_remote_retrieve_body($response), true);
-            wp_send_json_error($body['error'] ?? 'Failed to disconnect from MCP server.');
-            return;
-        }
-
-        delete_option(self::OPTION_KEY);
 
         wp_send_json_success(array('disconnected' => true));
     }

@@ -68,16 +68,14 @@ class Signature_Verifier
         $body_hash = hash('sha256', $body ?: '');
 
         //! Do not change this
-        $signing_string = implode("\n", [
+        $expected = self::sign([
             $method,
             $path,
             $site_id,
             $timestamp,
             $nonce,
             $body_hash,
-        ]);
-
-        $expected = hash_hmac('sha256', $signing_string, $credentials['site_secret']);
+        ], $credentials['site_secret']);
 
         if (!hash_equals($expected, $signature)) {
             return new WP_Error(
@@ -98,5 +96,10 @@ class Signature_Verifier
         set_transient($nonce_key, true, self::NONCE_TTL);
 
         return true;
+    }
+
+    public static function sign(array $parts, $site_secret)
+    {
+        return hash_hmac('sha256', implode("\n", $parts), $site_secret);
     }
 }

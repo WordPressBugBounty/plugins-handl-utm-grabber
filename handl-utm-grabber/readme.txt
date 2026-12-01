@@ -3,7 +3,7 @@ Contributors: haktansuren
 Tags: utm,tracker,gclid,tracking,utm tracking,grabber,shortcodes,contact form 7,leads,collect,collect leads
 Requires at least: 3.6.0
 Tested up to: 7.1
-Stable tag: 2.9.18
+Stable tag: 2.9.19
 Requires PHP: 5.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -151,6 +151,12 @@ Yes. The free plugin can wait for marketing consent through WP Consent API and a
 17. Zapier — configure the webhook URL in HandL Options
 
 == Changelog ==
+= 2.9.19 =
+* New: Connecting your AI app is now easier. Go to UTM > MCP, click Connect an AI app, pick Claude, Codex, Cursor or another AI app, and approve your site. Nothing to copy or paste
+* Improved: A simpler MCP tab that shows your connection at the top. If your site is already connected, it keeps working as before
+* Improved: Disconnecting your AI app now works more reliably
+* Improved: The WordPress Dashboard and Plugins pages load faster on sites with lots of forms
+
 = 2.9.18 =
 * Fix: Security fixes and improvements
 * Improved: More reliable tracking values in forms, links and WooCommerce orders
